@@ -1,0 +1,18 @@
+# Copy to ~/.config/systemd/user/agentdeck.service and adjust WorkingDirectory/ExecStart (see the README, "Run it always").
+[Unit]
+Description=agentdeck - local read-only dashboard for Claude Code sessions
+After=default.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/agentdeck
+ExecStart=/usr/bin/python3 -m agentdeck --port 8765
+Restart=on-failure
+RestartSec=5
+MemoryMax=200M
+CPUQuota=25%
+NoNewPrivileges=yes
+Nice=10
+
+[Install]
+WantedBy=default.target

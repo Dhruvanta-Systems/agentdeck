@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>agentdeck</title>
+<link rel="icon" type="image/svg+xml" href="/dhruvanta-favicon.svg">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="top">
+  <a id="brandlink" class="brandlink"><img class="logo" src="/dhruvanta-symbol.svg" alt="Dhruvanta Systems" width="22" height="26"><span class="brand">agentdeck</span><span class="by">by Dhruvanta Systems</span></a>
+  <form id="searchform" role="search">
+    <input id="q" type="search" placeholder="Search sessions, agents, boards" aria-label="Search" autocomplete="off">
+  </form>
+  <div class="seg" id="winseg" role="group" aria-label="Time window">
+    <button type="button" data-window="1h">1h</button>
+    <button type="button" data-window="6h">6h</button>
+    <button type="button" data-window="24h">24h</button>
+    <button type="button" data-window="7d">7d</button>
+  </div>
+  <label class="ctl">Session
+    <select id="sessionsel" aria-label="Session filter"><option value="">All sessions</option></select>
+  </label>
+  <label class="ctl"><input type="checkbox" id="headless"> Headless</label>
+  <button type="button" id="livebtn" class="pill" aria-pressed="true"><span class="dot"></span><span id="livetxt">Live</span></button>
+  <span id="age" class="dim mono" aria-live="off"></span>
+  <div id="gauge" class="gauge" hidden>
+    <div><span class="dim">Subagents</span> <b id="gauge-text"></b></div>
+    <div class="bar"><div id="gauge-fill"></div></div>
+  </div>
+  <button type="button" id="bell" class="iconbtn" aria-label="Needs attention" aria-haspopup="dialog">Attention <span id="bellcount" class="count">0</span></button>
+  <button type="button" id="palettebtn" class="iconbtn" aria-label="Open the command palette (Ctrl or Cmd K, or /)">Ctrl K</button>
+  <button type="button" id="panelbtn" class="iconbtn" aria-pressed="true" aria-label="Show or hide the side panel">Panel</button>
+</header>
+<div class="layout" id="layout">
+  <nav id="nav" aria-label="Views">
+    <a href="#overview" data-tab="overview">Overview</a>
+    <a href="#sessions" data-tab="sessions">Sessions</a>
+    <a href="#graph" data-tab="graph">Agent graph</a>
+    <a href="#messages" data-tab="messages">Messages</a>
+    <a href="#insights" data-tab="insights">Insights</a>
+    <a href="#routing" data-tab="routing">Routing</a>
+    <a href="#usage" data-tab="usage">Tokens and cost</a>
+    <a href="#edit" data-tab="edit">Edit agents</a>
+    <a href="#trash" data-tab="trash">Trash and backups</a>
+    <a href="#agents" data-tab="agents">Agent catalogue</a>
+    <a href="#boards" data-tab="boards">Boards</a>
+    <a href="#search" data-tab="search">Search results</a>
+    <button type="button" id="aboutbtn" class="navbtn">About agentdeck</button>
+    <div id="procs" class="procs"></div>
+  </nav>
+  <main id="main" tabindex="-1"></main>
+  <aside id="side" aria-label="Details and live feed">
+    <section id="detail" aria-live="polite"></section>
+    <section id="feed"></section>
+  </aside>
+</div>
+<div id="overlay" class="overlay" hidden>
+  <div id="dialog" class="dialog" role="dialog" aria-modal="true" aria-labelledby="dlgtitle"></div>
+</div>
+<div id="toasts" class="toasts" role="status" aria-live="polite"></div>
+<footer><span>Bound to 127.0.0.1. No data leaves this machine. <span id="editstate" class="chip">read-only page</span></span>
+  <span id="madeby" class="madeby">Made by Dhruvanta Systems</span>
+  <label class="ctl">Theme
+  <select id="themesel" aria-label="Theme">
+      <option value="system">Theme: system</option>
+      <option value="dark">Theme: dark</option>
+      <option value="light">Theme: light</option>
+    </select>
+  </label></footer>
+<script src="/brand.js"></script>
+<script src="/graph.js"></script>
+<script src="/app.js"></script>
+<script src="/edit.js"></script>
+</body>
+</html>

@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>agentdeck: a tour (demo data)</title>
+<style>
+body{margin:0;font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;background:#0b1326;color:#dae2fd}
+main{max-width:1100px;margin:0 auto;padding:24px 16px 48px}
+h1{font-size:26px;margin:0 0 4px}h2{font-size:18px;margin:36px 0 6px}
+p{color:#bdc8d1;margin:4px 0 10px}
+img{display:block;width:100%;height:auto;border:1px solid #3e484f;border-radius:6px}
+code{font-family:ui-monospace,Menlo,Consolas,monospace;background:#131b2e;padding:1px 5px;border-radius:3px}
+a{color:#8ed5ff}
+.note{border:1px solid #3e484f;background:#131b2e;border-radius:6px;padding:10px 14px}
+.by{display:flex;align-items:center;gap:10px;margin:0 0 14px}
+.by img{width:auto;height:34px;border:0;border-radius:0}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin:10px 0}
+.card{background:#131b2e;border:1px solid #3e484f;border-radius:6px;padding:12px 14px}
+.card h3{margin:0 0 4px;font-size:16px}.card p{margin:0 0 8px;font-size:14px}
+.tm{font-size:12px}
+</style>
+</head>
+<body>
+<main>
+<a class="by" href="https://www.dhruvantasystems.com/?utm_source=agentdeck&amp;utm_medium=docs&amp;utm_campaign=header" target="_blank" rel="noopener noreferrer"><img src="img/dhruvanta-symbol-reverse.svg" alt="Dhruvanta Systems" height="34"><span>agentdeck by Dhruvanta Systems</span></a>
+<h1>agentdeck</h1>
+<p><a href="https://github.com/Dhruvanta-Systems/agentdeck">Source and README on GitHub</a> (MIT licence). Not affiliated with, endorsed by or sponsored by Anthropic.</p>
+<p>A local, read-only dashboard for Claude Code sessions and agents. This page is a set of static pictures, with no script
+and nothing loaded from other sites.</p>
+<p class="note">Every picture is taken from <code>python3 -m agentdeck --demo</code>: invented agents, paths, prompts, token counts
+and prices. No real session, path or name appears. All cost figures are estimates.</p>
+
+<h2>Overview</h2>
+<p>Running now, active sessions, runs and error rate with trend, tokens and estimated cost, a budget gauge, and a "needs attention" list.</p>
+<img src="img/overview.png" alt="Overview page with KPI tiles and a needs-attention list" loading="lazy">
+
+<h2>Needs attention</h2>
+<p>The bell in the top bar opens the same list: an unanswered question, a possible permission prompt, a stale run, many failed tool calls.</p>
+<img src="img/attention.png" alt="The attention dialog" loading="lazy">
+
+<h2>Agent graph</h2>
+<p>Agents in layers by group. Solid edges are observed spawns, dashed edges are declared links. Pan, zoom, fit, hover to highlight.</p>
+<img src="img/graph.png" alt="Agent graph" loading="lazy">
+<p>Selecting an agent opens its details and can fade everything not connected to it.</p>
+<img src="img/graph-selected.png" alt="Agent graph with one agent selected" loading="lazy">
+
+<h2>Messages</h2>
+<p>Dispatch prompts, results and agent-to-agent messages in time order, filtered by kind and agent.</p>
+<img src="img/messages.png" alt="Messages" loading="lazy">
+
+<h2>Insights</h2>
+<p>Per-agent runs, durations, tool calls, error rate and top tools; agents unused in the window; routing checks.</p>
+<img src="img/insights.png" alt="Insights" loading="lazy">
+
+<h2>Routing</h2>
+<p>Routing tables from the CLAUDE.md files you list, read-only, with a check beside each row.</p>
+<img src="img/routing.png" alt="Routing" loading="lazy">
+
+<h2>Tokens and cost</h2>
+<p>Tokens by model, session and agent, cache hit rate, burn rate, context fill of active sessions, and a budget. Unpriced models say "price unknown".</p>
+<img src="img/usage.png" alt="Tokens and cost" loading="lazy">
+
+<h2>Editing (opt-in with the one-time edit address)</h2>
+<p>Edit an agent's description, tools, model and body; every change is shown as a diff first and the old file is backed up. Duplicate, delete to the trash, restore, and edit routing rows.</p>
+<img src="img/edit-list.png" alt="Edit agents list" loading="lazy">
+<img src="img/edit-form.png" alt="Edit form for one agent" loading="lazy">
+<img src="img/edit-review.png" alt="Review changes: a diff, then Save exactly this" loading="lazy">
+<img src="img/trash.png" alt="Trash and backups" loading="lazy">
+<img src="img/routing-edit.png" alt="Routing with remove buttons and an add-route form" loading="lazy">
+
+<h2>Sessions, agent catalogue, command palette, light theme</h2>
+<img src="img/sessions.png" alt="Sessions" loading="lazy">
+<img src="img/agents.png" alt="Agent catalogue" loading="lazy">
+<img src="img/palette.png" alt="Command palette" loading="lazy">
+<img src="img/overview-light.png" alt="Overview in the light theme" loading="lazy">
+
+<h2>From the makers</h2>
+<p>agentdeck is made by Dhruvanta Systems. We build practical software for the people big platforms overlook, with security engineered in. Here is what else we make.</p>
+<div class="cards">
+<div class="card"><h3>Parcho</h3><p>Print from your phone. Collect at the counter. Send a PDF or a phone photo, see the price before you pay, pay by UPI or card, and collect at a nearby print shop with a pickup code. No account needed to start. Available in English and Telugu, on the web and on Google Play. Print shops: orders print on the printers you already have, set your own prices, print your own shop QR poster.</p><p><a href="https://parcho.dhruvantasystems.com/?utm_source=agentdeck&amp;utm_medium=docs&amp;utm_campaign=from-the-makers" target="_blank" rel="noopener noreferrer">Open Parcho</a></p></div>
+<div class="card"><h3>Dhruvanta Retail</h3><p>Our shop platform, from Dhruvanta Systems. Open your Retail shop in one click from your Parcho login. Add and edit products, with pictures. Count stock with simple buttons, even offline. Get a shop page with a &quot;Print with Parcho&quot; button.</p><p><a href="https://retail.dhruvantasystems.com/?utm_source=agentdeck&amp;utm_medium=docs&amp;utm_campaign=from-the-makers" target="_blank" rel="noopener noreferrer">Visit Dhruvanta Retail</a></p></div>
+<div class="card"><h3>Dhruvanta Systems</h3><p>Software for sensitive data where predictability and clear boundaries matter more than feature count. Built in India.</p><p><a href="https://www.dhruvantasystems.com/?utm_source=agentdeck&amp;utm_medium=docs&amp;utm_campaign=from-the-makers" target="_blank" rel="noopener noreferrer">Visit our website</a></p></div>
+</div>
+<p class="tm">The Dhruvanta Systems name and logos are trademarks of Dhruvanta Systems and are not licensed under MIT.</p>
+</main>
+</body>
+</html>

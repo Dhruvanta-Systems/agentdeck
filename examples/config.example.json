@@ -1,0 +1,24 @@
+{
+  "claude_home": "~/.claude",
+  "port": 8765,
+  "live_seconds": 120,
+  "max_sessions": 200,
+  "concurrency_cap": 6,
+  "allowed_hosts": [],
+  "stale_minutes": 10,
+  "session_active_minutes": 30,
+  "routing_files": ["~/.claude/CLAUDE.md"],
+  "extra_agent_dirs": [],
+  "agent_groups": {"my-orchestrator": "sub-orchestrator"},
+  "agent_group_patterns": [{"pattern": "(?i)review", "group": "review"}],
+  "prices": {
+    "my-model-id": {"input": 3, "output": 15, "cache_read": 0.3, "cache_write_5m": 3.75, "cache_write_1h": 6}
+  },
+  "context_windows": {"my-model-id": 200000},
+  "budget": {"period": "day", "usd": 20},
+  "boards": [
+    {"title": "Notes", "path": "~/notes/*.md"},
+    {"title": "To do", "path": "~/notes/todo.md"},
+    {"title": "Reviews", "path": "~/work/reviews/*.md"}
+  ]
+}
