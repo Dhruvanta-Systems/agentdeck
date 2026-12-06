@@ -340,6 +340,11 @@ All screenshots and `docs/index.html` come from it.
 ## Troubleshooting
 
 
+- **"Indexing your sessions… n of m files"**: on start agentdeck reads your transcripts once, in the
+  background (one pass, one core). On a very large history (thousands of files, gigabytes) that takes
+  tens of seconds; the page shows its progress and fills in when it ends. After that only files that
+  changed are read, and only the bytes added since. A service CPU cap of 25% makes it crawl: see
+  `examples/systemd/agentdeck.service`.
 - **Blank page or "Could not load"**: the server prints its address when it starts; the `Host`
   header must be `127.0.0.1`, `localhost` or `[::1]` with that port. Behind a tunnel on another
   port, add it to `allowed_hosts`.

@@ -51,6 +51,10 @@
     return fetch("/api/" + path, { cache: "no-store" }).then(function (r) {
       if (!r.ok) throw new Error("HTTP " + r.status);
       return r.json();
+    }).then(function (j) {
+      // While the server reads your transcripts for the first time every data route answers with its progress.
+      if (j && j.indexing === true) { var e = new Error("indexing"); e.indexing = j; throw e; }
+      return j;
     });
   }
   function ago(ts) {
@@ -75,7 +79,25 @@
   }
   function tok(n) { return n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1e3 ? (n / 1e3).toFixed(1) + "k" : String(n); }
   function badge(status) { return el("span", "badge " + status, status); }
-  function fail(e) { clear(main); main.appendChild(el("div", "empty", "Could not load: " + e.message)); }
+  var indexTimer = null, wasIndexing = false;
+  function showIndexing(p) {
+    wasIndexing = true;
+    clear(main);
+    var box = el("div", "empty indexing");
+    var known = p.total > 0;
+    box.appendChild(el("div", null, known ? "Indexing your sessions\u2026 " + p.done + " of " + p.total + " files" : "Indexing your sessions\u2026"));
+    var bar = el("progress");
+    if (known) { bar.max = p.total; bar.value = p.done; }
+    bar.setAttribute("aria-label", "Indexing progress");
+    box.appendChild(bar);
+    box.appendChild(el("div", "dim", "This happens once, at start. It can take a while on a large history."));
+    main.appendChild(box);
+    if (!indexTimer) indexTimer = setTimeout(function () { indexTimer = null; route(); }, 1500);
+  }
+  function fail(e) {
+    if (e && e.indexing) { showIndexing(e.indexing); return; }
+    clear(main); main.appendChild(el("div", "empty", "Could not load: " + e.message));
+  }
   function toast(msg) {
     var t = el("div", "toast", msg);
     document.getElementById("toasts").appendChild(t);
@@ -766,14 +788,19 @@
     busy = true;
     var tab = currentTab();
     if (showLoading && tab === "overview") loading();
+    var reroute = false;
     Promise.all([api("overview?" + qs()), api("feed?" + qs() + "&limit=100")]).then(function (r) {
       overview = r[0]; lastOk = Date.now();
+      if (wasIndexing) { wasIndexing = false; reroute = true; loadSessionOptions(); }
       updateBell(); renderFeed(r[1]);
       if (tab === "overview") renderOverview(overview);
       else if (tab === "usage") return api("usage?" + qs()).then(function (u) { renderUsage(u, overview.budget); });
       else if (LIVE_VIEWS[tab]) return LIVE_VIEWS[tab]();
       else if (tab === "sessions") return api("sessions?headless=" + (state.headless ? "1" : "0")).then(renderSessions);
-    }).catch(function (e) { if (currentTab() === "overview") fail(e); }).then(function () { busy = false; tickAge(); });
+    }).catch(function (e) {
+      if (e.indexing) { if (!EXTRA_VIEWS[tab] && tab !== "boards") fail(e); }
+      else if (currentTab() === "overview") fail(e);
+    }).then(function () { busy = false; tickAge(); if (reroute) route(); });
     refreshStatus();
   }
   function route() {

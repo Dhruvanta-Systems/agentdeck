@@ -9,8 +9,12 @@ WorkingDirectory=%h/agentdeck
 ExecStart=/usr/bin/python3 -m agentdeck --port 8765
 Restart=on-failure
 RestartSec=5
-MemoryMax=200M
-CPUQuota=25%
+# Limits. The old caps (200M memory, 25% of one core) starved the first index on large histories: reading a
+# few thousand transcripts once at start needs a core for tens of seconds, and under a 25% quota it never
+# caught up with the page's polling. 600M / 100% are a ceiling, not a target: typical use is about 70 MB and
+# near-zero CPU once the first pass is done (after that only changed files, and only their new bytes, are read).
+MemoryMax=600M
+CPUQuota=100%
 NoNewPrivileges=yes
 Nice=10
 

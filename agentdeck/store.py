@@ -76,6 +76,15 @@ class Store:
             })
         return rows
 
+    def warm_files(self):
+        """Every transcript the pages read, newest session first: the sessions that are listed, searched or
+        summarised, each followed by its subagents. The background warm-up reads exactly these, once."""
+        out = []
+        for _m, proj, sid, path in self._session_files()[: max(self.cfg["max_sessions"], self.cfg["search_max_files"])]:
+            out.append(path)
+            out.extend(self._subagent_files(proj, sid))
+        return out
+
     def find_session(self, sid):
         """Resolve a session id to (project, path) without ever joining untrusted text to a path."""
         if not T.safe_id(sid):

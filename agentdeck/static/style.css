@@ -163,3 +163,5 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .abt .pcard h3{margin:0 0 4px;font-size:14px}
 .abt .pcard p{font-size:12px}
 .abt .tm{font-size:11px}
+.indexing{padding:40px 16px;text-align:center}
+.indexing progress{display:block;width:min(420px,80%);height:10px;margin:14px auto}

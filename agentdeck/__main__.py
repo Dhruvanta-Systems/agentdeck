@@ -122,6 +122,9 @@ def _run(args, holder):
               "Windows process (any Windows user) and any root-owned forwarder on this Linux (for example tailscale serve, "
               "cloudflared, socket proxies, host-network containers) can reach the dashboard; other Linux users are still "
               "refused. Set allow_wsl_windows_clients to false to refuse them.", flush=True)
+    warm = getattr(srv.app, "start_warmup", None)
+    if warm:
+        warm()  # one background pass over the transcripts; the pages show its progress meanwhile
     try:
         srv.serve_forever()
     except KeyboardInterrupt:

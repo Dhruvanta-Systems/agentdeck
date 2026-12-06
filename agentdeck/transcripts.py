@@ -13,6 +13,7 @@ import json
 import os
 import re
 import threading
+from collections import OrderedDict
 from datetime import datetime, timezone
 
 from .redact import redact
@@ -20,11 +21,17 @@ from .redact import redact
 SPAWN_TOOLS = ("Agent", "Task")
 SAFE_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
 _CACHE = {}
-_CACHE_MAX = 1500  # bounded: keeps the server far under 200 MB
+_CACHE_MAX = 1500  # bounded: keeps the server's memory flat; raised (never past _CACHE_HARD) by reserve()
+_CACHE_HARD = 6000
 FEED_KEEP = 40
 MAX_TOOL_NAME = 80  # tool names come from transcripts: cap what is kept, tallied and shown
 _REDACT_SLACK = 512
 _CACHE_LOCK = threading.Lock()
+_FLIGHT = [threading.Lock() for _ in range(64)]  # one lock per file (striped): same-file callers share one parse
+_STATS_LOCK = threading.Lock()
+BYTES_READ = 0  # transcript bytes the parser has read in this process (tests assert nothing is read twice)
+USAGE_WINDOW = 16  # message ids remembered per file to fold the repeated writes of one streamed message
+HEAD_BYTES = 64  # first bytes kept to tell a rewritten file from a longer one
 BUCKET_SECONDS = 300  # token usage is kept in 5-minute buckets so any window can be summed
 LONG_PROMPT = 100000  # prompts over this size are priced separately by tiered models (Haiku 5.5)
 USER_WAIT_TOOLS = ("AskUserQuestion", "ExitPlanMode")  # tools that block on the person
@@ -45,6 +52,13 @@ def parse_notification(text):
         m = rx.search(text[:20000])
         out[k] = m.group(1).strip() if m else None
     return out
+
+
+def reserve(n):
+    """Make room for the working set so a poll never evicts what it is about to read (that would reparse
+    every poll). Bounded: never past _CACHE_HARD."""
+    global _CACHE_MAX
+    _CACHE_MAX = min(_CACHE_HARD, max(_CACHE_MAX, int(n) + 64))
 
 
 def safe_id(value):
@@ -129,18 +143,8 @@ def _tool_summary(block):
     return _short(block.get("name", "tool"), MAX_TOOL_NAME)
 
 
-def summarize_file(path):
-    """One pass over a transcript. Cached on (mtime, size)."""
-    try:
-        st = os.stat(path)
-    except OSError:
-        return None
-    key = (path, st.st_mtime_ns, st.st_size)
-    with _CACHE_LOCK:
-        hit = _CACHE.get(path)
-    if hit and hit[0] == key:
-        return hit[1]
-    s = {
+def _new_summary(path, st):
+    return {
         "path": path, "mtime": st.st_mtime, "cwd": None, "model": None, "title": None,
         "first_ts": None, "last_ts": None, "first_prompt": None,
         "tokens": {"input": 0, "output": 0, "cache_read": 0, "cache_creation": 0},
@@ -149,10 +153,77 @@ def summarize_file(path):
         "feed": [], "open_tools": {}, "waiting": None,
         "usage": {}, "last_prompt": None, "messages": [],
     }
-    open_tools, feed_by_id = {}, {}
-    usage_by_msg = {}
-    spawns = {}
-    for d in read_jsonl(path):
+
+
+class _Cont(object):
+    """What is needed to carry on parsing a transcript from the byte where it stopped."""
+    __slots__ = ("offset", "ino", "head", "open_tools", "feed_by_id", "spawns", "window", "seen")
+
+    def __init__(self, ino, head):
+        self.offset, self.ino, self.head = 0, ino, head
+        self.open_tools, self.feed_by_id, self.spawns = {}, {}, {}
+        self.window = OrderedDict()  # the last few message ids with what each added (see _record_usage)
+        self.seen = set()  # hashes of older ids: a message replayed far from its first write is not added again
+
+
+def _clone(s):
+    """A copy of a summary that can be extended without changing the one other threads may be reading."""
+    n = dict(s)
+    for k in ("tokens", "spawn_results", "tools", "open_tools"):
+        n[k] = dict(s[k])
+    for k in ("errors", "feed", "messages", "spawns"):
+        n[k] = list(s[k])
+    n["usage"] = {b: {k: list(v) for k, v in rows.items()} for b, rows in s["usage"].items()}
+    return n
+
+
+def _head_of(path):
+    try:
+        with open(path, "rb") as fh:
+            return fh.read(HEAD_BYTES)
+    except OSError:
+        return None
+
+
+def _records(path, cont):
+    """Yield the records after cont.offset, moving cont.offset past each line consumed. A last line with no
+    newline is taken only once it is valid JSON; until then it is left for the next pass."""
+    global BYTES_READ
+    try:
+        fh = open(path, "rb")
+    except OSError:
+        return
+    read = 0
+    try:
+        with fh:
+            fh.seek(cont.offset)
+            for raw in fh:
+                n = len(raw)
+                read += n
+                text = raw.decode("utf-8", "replace").strip()
+                if text:
+                    try:
+                        d = json.loads(text)
+                    except ValueError:
+                        if not raw.endswith(b"\n"):
+                            break  # half-written: wait for the rest
+                        cont.offset += n  # a complete but broken line is skipped, as it always was
+                        continue
+                else:
+                    d = None
+                cont.offset += n
+                if isinstance(d, dict):
+                    yield d
+    finally:
+        with _STATS_LOCK:
+            BYTES_READ += read
+
+
+def _consume(s, cont, records):
+    """Fold records into summary `s`. Everything that has to survive to the next call lives in `cont`."""
+    open_tools, feed_by_id, spawns, window = cont.open_tools, cont.feed_by_id, cont.spawns, cont.window
+    seen = cont.seen
+    for d in records:
         t = d.get("type")
         if t == "ai-title" and isinstance(d.get("aiTitle"), str):
             s["title"] = _short(d["aiTitle"], 200)
@@ -175,7 +246,7 @@ def summarize_file(path):
                 s["model"] = msg["model"]
             u = msg.get("usage")
             if isinstance(u, dict):
-                usage_by_msg[msg.get("id") or d.get("uuid")] = (u, msg.get("model"), ts or s["last_ts"])
+                _record_usage(s, window, seen, msg.get("id") or d.get("uuid"), (u, msg.get("model"), ts or s["last_ts"]))
             content = msg.get("content")
             tool_blocks = [b for b in content if isinstance(b, dict) and b.get("type") == "tool_use"] \
                 if isinstance(content, list) else []
@@ -227,11 +298,12 @@ def summarize_file(path):
                 for b in results:
                     tid = b.get("tool_use_id")
                     open_tools.pop(tid, None)
+                    fb = feed_by_id.pop(tid, None)  # answered: no longer needed, so this stays bounded by open calls
                     if b.get("is_error"):
                         last_err = True
                         s["error_count"] += 1
-                        if tid in feed_by_id:
-                            feed_by_id[tid]["error"] = True
+                        if fb is not None:
+                            fb["error"] = True
                         if len(s["errors"]) < 5:
                             s["errors"].append(_short(text_of(b.get("content")) or "tool error", 200))
                     else:
@@ -255,14 +327,6 @@ def summarize_file(path):
                 s["last_event"] = "user"
                 if txt and s["first_prompt"] is None:
                     s["first_prompt"] = _short(txt, 200)
-    for u, model, uts in usage_by_msg.values():
-        _add_usage(s, u, model, uts)
-        for k, f in (("input", "input_tokens"), ("output", "output_tokens"),
-                     ("cache_read", "cache_read_input_tokens"),
-                     ("cache_creation", "cache_creation_input_tokens")):
-            v = u.get(f)
-            if isinstance(v, int) and not isinstance(v, bool):
-                s["tokens"][k] += v
     s["spawns"] = list(spawns.values())
     del s["messages"][:-MESSAGE_KEEP]
     for m in s["messages"]:  # name who reported: the spawn's agent type, else a background task
@@ -271,15 +335,108 @@ def summarize_file(path):
             m["from"] = _short(sp["subagentType"] or sp["description"] or "agent", 80) if sp else "background task"
     del s["feed"][:-FEED_KEEP]
     s["open_tools"] = open_tools
+    s["waiting"] = None
     for tid, ot in open_tools.items():
         if ot["name"] in USER_WAIT_TOOLS:
             s["waiting"] = {"id": tid, "tool": ot["name"], "ts": ot["ts"]}
+
+
+def summarize_file(path):
+    """One pass over a transcript, then only the bytes appended since. Cached on (mtime, size). A truncated or
+    replaced file starts again from byte 0. Callers asking for the same file at once wait for ONE parse."""
+    try:
+        st = os.stat(path)
+    except OSError:
+        return None
+    key = (path, st.st_mtime_ns, st.st_size)
     with _CACHE_LOCK:
-        _CACHE.pop(path, None)  # re-insert at the newest end
-        while len(_CACHE) >= _CACHE_MAX:  # evict the oldest, never the whole cache
-            _CACHE.pop(next(iter(_CACHE)))
-        _CACHE[path] = (key, s)
+        hit = _CACHE.get(path)
+    if hit and hit[0] == key:
+        return hit[1]
+    with _FLIGHT[hash(path) % len(_FLIGHT)]:
+        try:
+            st = os.stat(path)
+        except OSError:
+            return None
+        key = (path, st.st_mtime_ns, st.st_size)
+        with _CACHE_LOCK:
+            hit = _CACHE.get(path)
+        if hit and hit[0] == key:
+            return hit[1]  # another caller parsed it while this one waited
+        prev = hit[1] if hit else None
+        cont = hit[2] if hit else None
+        if cont is not None and prev is not None and _can_resume(path, st, cont):
+            if st.st_size == cont.offset:  # touched, nothing new: only the age moves
+                s = dict(prev)
+                s["mtime"] = st.st_mtime
+            else:
+                s = _clone(prev)
+                s["mtime"] = st.st_mtime
+                cont.open_tools = s["open_tools"]
+                _consume(s, cont, _records(path, cont))
+        else:
+            s = _new_summary(path, st)
+            cont = _Cont(st.st_ino, _head_of(path))
+            _consume(s, cont, _records(path, cont))
+        with _CACHE_LOCK:  # still inside the per-file lock: a waiting caller must find the result, not parse again
+            _CACHE.pop(path, None)  # re-insert at the newest end
+            while len(_CACHE) >= _CACHE_MAX:  # evict the oldest, never the whole cache
+                _CACHE.pop(next(iter(_CACHE)))
+            _CACHE[path] = (key, s, cont)
     return s
+
+
+def _can_resume(path, st, cont):
+    """True only if the file is the same one, only longer: same inode, not shorter than what was read, and
+    the same first bytes (a rewritten or rotated file fails one of these)."""
+    if st.st_ino != cont.ino or st.st_size < cont.offset:
+        return False
+    head = _head_of(path)
+    return head is not None and len(head) >= len(cont.head) and head[:len(cont.head)] == cont.head
+
+
+def _record_usage(s, window, seen, key, val):
+    """Add one message's usage. A message is written several times as it streams, all with the same id: the
+    newest write replaces the older one, so the older one's contribution is taken back out first. Only the last
+    USAGE_WINDOW ids are kept in full (the repeats are adjacent), which keeps memory flat for huge files; older
+    ids are remembered as hashes only, so a history replayed far from its first write is not added twice."""
+    old = window.pop(key, None)
+    if old is not None:
+        _unfold(s, old)
+    elif hash(key) in seen:
+        return
+    window[key] = _fold(s, *val)
+    while len(window) > USAGE_WINDOW:
+        seen.add(hash(window.popitem(last=False)[0]))
+
+
+def _fold(s, u, model, ts):
+    toks = []
+    for k, f in (("input", "input_tokens"), ("output", "output_tokens"),
+                 ("cache_read", "cache_read_input_tokens"),
+                 ("cache_creation", "cache_creation_input_tokens")):
+        v = u.get(f)
+        v = v if isinstance(v, int) and not isinstance(v, bool) else 0
+        s["tokens"][k] += v
+        toks.append((k, v))
+    return toks, _add_usage(s, u, model, ts)
+
+
+def _unfold(s, rec):
+    toks, applied = rec
+    for k, v in toks:
+        s["tokens"][k] -= v
+    if applied:
+        bucket, key, vals = applied
+        rows = s["usage"].get(bucket)
+        row = rows.get(key) if rows else None
+        if row is not None:
+            for i, v in enumerate(vals):
+                row[i] -= v
+            if not any(row):
+                del rows[key]
+                if not rows:
+                    del s["usage"][bucket]
 
 
 def _int(v):
@@ -287,9 +444,9 @@ def _int(v):
 
 
 def _add_usage(s, u, model, ts):
-    """Fold one message's usage into the 5-minute buckets (called once per distinct message id)."""
+    """Fold one message's usage into the 5-minute buckets. Returns what was added (None if nothing was)."""
     if not isinstance(model, str) or model.startswith("<"):  # "<synthetic>" carries no real usage
-        return
+        return None
     inp, out, cr = _int(u.get("input_tokens")), _int(u.get("output_tokens")), _int(u.get("cache_read_input_tokens"))
     cw = _int(u.get("cache_creation_input_tokens"))
     cc = u.get("cache_creation") if isinstance(u.get("cache_creation"), dict) else {}
@@ -299,11 +456,14 @@ def _add_usage(s, u, model, ts):
     prompt = inp + cr + cw
     key = model[:80] + ("|long" if prompt > LONG_PROMPT else "")
     t = ts if ts is not None else s["mtime"]
-    row = s["usage"].setdefault(int(t // BUCKET_SECONDS * BUCKET_SECONDS), {}).setdefault(key, [0, 0, 0, 0, 0, 0])
-    for i, v in enumerate((inp, out, cr, w5, w1, 1)):
+    bucket = int(t // BUCKET_SECONDS * BUCKET_SECONDS)
+    vals = (inp, out, cr, w5, w1, 1)
+    row = s["usage"].setdefault(bucket, {}).setdefault(key, [0, 0, 0, 0, 0, 0])
+    for i, v in enumerate(vals):
         row[i] += v
     if s["last_prompt"] is None or t >= s["last_prompt"][2]:
         s["last_prompt"] = (model[:80], prompt, t)
+    return bucket, key, vals  # what was added, so a later write of the same message can take it back out
 
 
 def classify(summary, now, live_seconds):

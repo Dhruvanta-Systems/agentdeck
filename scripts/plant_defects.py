@@ -23,8 +23,8 @@ PLANTS = [
     ("agent tree ignores spawn relations", "agentdeck/store.py",
      'parent = owner_of_tool.get(meta.get("toolUseId"), "root")', 'parent = "root"'),
     ("tokens counted per line, not per message", "agentdeck/transcripts.py",
-     'usage_by_msg[msg.get("id") or d.get("uuid")] = (u, msg.get("model"), ts or s["last_ts"])',
-     'usage_by_msg[len(usage_by_msg)] = (u, msg.get("model"), ts or s["last_ts"])'),
+     '_record_usage(s, window, seen, msg.get("id") or d.get("uuid"), (u, msg.get("model"), ts or s["last_ts"]))',
+     '_record_usage(s, window, seen, object(), (u, msg.get("model"), ts or s["last_ts"]))'),
     ("search byte cap ignores tool-result bytes", "agentdeck/search.py",
      "read += nbytes", "read += 0"),
     ("server binds all interfaces", "agentdeck/server.py",
@@ -118,8 +118,8 @@ PLANTS = [
     ("key=value scan restarts inside a masked value (quadratic)", "agentdeck/redact.py",
      "        if e < pos:  # inside a value already masked\n            continue\n", ""),
     ("full summary cache is emptied instead of evicting the oldest", "agentdeck/transcripts.py",
-     "        while len(_CACHE) >= _CACHE_MAX:  # evict the oldest, never the whole cache\n            _CACHE.pop(next(iter(_CACHE)))",
-     "        if len(_CACHE) >= _CACHE_MAX:\n            _CACHE.clear()"),
+     "            while len(_CACHE) >= _CACHE_MAX:  # evict the oldest, never the whole cache\n                _CACHE.pop(next(iter(_CACHE)))",
+     "            if len(_CACHE) >= _CACHE_MAX:\n                _CACHE.clear()"),
     ("_short redacts the whole input", "agentdeck/transcripts.py",
      "redact(s[: n + _REDACT_SLACK])", "redact(s)"),
     # ---- A2 ----
@@ -575,9 +575,80 @@ PLANTS += [
 ]
 
 
+# ---- cold start: one read, progress while it runs, then only what changed ----
+PLANTS += [
+    ('first read not single-flight', 'agentdeck/transcripts.py',
+     '    with _FLIGHT[hash(path) % len(_FLIGHT)]:',
+     '    with threading.Lock():'),
+    ('an appended file is read again from the start', 'agentdeck/transcripts.py',
+     '    if st.st_ino != cont.ino or st.st_size < cont.offset:\n        return False',
+     '    if True:\n        return False'),
+    ('a truncated file resumes from the old offset', 'agentdeck/transcripts.py',
+     '    if st.st_ino != cont.ino or st.st_size < cont.offset:',
+     '    if st.st_ino != cont.ino:'),
+    ('a replaced file (new inode) is resumed', 'agentdeck/transcripts.py',
+     '    if st.st_ino != cont.ino or st.st_size < cont.offset:',
+     '    if st.st_size < cont.offset:'),
+    ('a rewritten file with another start is resumed', 'agentdeck/transcripts.py',
+     '    return head is not None and len(head) >= len(cont.head) and head[:len(cont.head)] == cont.head',
+     '    return True'),
+    ('a half-written last line is consumed', 'agentdeck/transcripts.py',
+     '                        if not raw.endswith(b"\\n"):\n                            break  # half-written: wait for the rest',
+     '                        if False:\n                            break  # half-written: wait for the rest'),
+    ('a message written again is not taken back out', 'agentdeck/transcripts.py',
+     '        _unfold(s, old)',
+     '        pass'),
+    ('answered tool calls stay in the carried state', 'agentdeck/transcripts.py',
+     '                    fb = feed_by_id.pop(tid, None)',
+     '                    fb = feed_by_id.get(tid)'),
+    ('a history replayed far from its first write is added twice', 'agentdeck/transcripts.py',
+     '    elif hash(key) in seen:\n        return',
+     '    elif False:\n        return'),
+    ('cache ceiling ignored when making room', 'agentdeck/transcripts.py',
+     '    _CACHE_MAX = min(_CACHE_HARD, max(_CACHE_MAX, int(n) + 64))',
+     '    _CACHE_MAX = max(_CACHE_MAX, int(n) + 64)'),
+    ('a poll drops the summary cache', 'agentdeck/server.py',
+     '        if parts == ["status"]:\n            cap = self.cfg["concurrency_cap"]',
+     '        if parts == ["status"]:\n            T._CACHE.clear()\n            cap = self.cfg["concurrency_cap"]'),
+    ('data routes wait for the first pass instead of reporting progress', 'agentdeck/server.py',
+     '        if self.warm is not None and not self.warm.finished and parts and parts[0] in INDEXED_ROUTES:',
+     '        if False:'),
+    ('a second warm-up pass can be started', 'agentdeck/warm.py',
+     '            if self._thread is not None:\n                return False',
+     '            if False:\n                return False'),
+    ('warm-up never says it is finished', 'agentdeck/warm.py',
+     '        finally:\n            self.finished = True',
+     '        finally:\n            pass'),
+    ('warm-up progress not counted', 'agentdeck/warm.py',
+     '                self.done += 1',
+     '                self.done += 0'),
+    ('warm-up does not make room for its files', 'agentdeck/warm.py',
+     '            T.reserve(len(files))  # make room first, or the pass would evict its own start',
+     '            pass'),
+    ('command line never starts the warm-up', 'agentdeck/__main__.py',
+     '        warm()  # one background pass over the transcripts; the pages show its progress meanwhile',
+     '        pass'),
+    ('page ignores the indexing answer', 'agentdeck/static/app.js',
+     'if (j && j.indexing === true) {',
+     'if (false) {'),
+]
 
-def run_tests(cwd):
-    env = dict(os.environ, PYTHONPATH=cwd)
+
+
+# Plants that need the big cold-start dataset (tests/test_perf.py: 300 files x 2 MB generated per run). Every other
+# plant runs with AGENTDECK_SKIP_PERF=1: 269 runs would otherwise each write and parse ~1 GB. Each of these is also
+# caught by the small deterministic tests (test_incremental.py, test_warm.py), so the big run is a second witness.
+PERF_PLANTS = {
+    "first read not single-flight",
+    "an appended file is read again from the start",
+    "a poll drops the summary cache",
+    "data routes wait for the first pass instead of reporting progress",
+    "a second warm-up pass can be started",
+}
+
+
+def run_tests(cwd, perf=False):
+    env = dict(os.environ, PYTHONPATH=cwd, AGENTDECK_SKIP_PERF="0" if perf else "1")
     p = subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", "tests", "-t", "."],
                        cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                        universal_newlines=True, timeout=600)
@@ -601,7 +672,7 @@ def run_plant(tmp, i, plant):
     with open(path, "w", encoding="utf-8") as fh:
         fh.write(src.replace(old, new))
     try:
-        rc, failing, _ = run_tests(d)
+        rc, failing, _ = run_tests(d, perf=name in PERF_PLANTS)
     except subprocess.TimeoutExpired:
         return False, "KILLED by timeout: %s" % name  # a plant that makes the suite hang is caught too
     shutil.rmtree(d, ignore_errors=True)
@@ -616,7 +687,11 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         base = os.path.join(tmp, "clean")
         copy_tree(base)
-        rc, failing, out = run_tests(base)
+        missing = PERF_PLANTS - {p[0] for p in PLANTS}
+        if missing:  # a renamed plant would silently lose its big dataset
+            print("PERF_PLANTS names no plant: %s" % ", ".join(sorted(missing)))
+            return 2
+        rc, failing, out = run_tests(base, perf=True)  # the clean tree must pass the perf test too
         if rc != 0:
             print("BASELINE IS RED, plants are meaningless:\n" + out[-3000:])
             return 2

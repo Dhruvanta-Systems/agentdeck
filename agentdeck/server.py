@@ -22,6 +22,7 @@ from . import writes as W
 from .config import default_config_path
 from .procs import ProcSampler
 from .store import Store
+from .warm import Warmup
 
 STATIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
 STATIC = {  # URL path -> (file, content type). Nothing else is ever served from disk.
@@ -41,6 +42,9 @@ CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'se
 LOOPBACK_NAMES = ("127.0.0.1", "localhost", "[::1]")
 TOKEN_HEADER = "X-AgentDeck-Token"
 MAX_POST = 300000  # bytes of JSON accepted by any write request
+# Routes that read transcripts: while the first read (the warm-up) is running they answer with its progress.
+INDEXED_ROUTES = ("status", "sessions", "usage", "overview", "feed", "messages", "graph", "insights", "routing", "agents",
+                  "search")
 MAX_CODE_FAILS = 10  # wrong one-time codes before the code is locked for good
 RUN_ID_LEN = 8  # the first characters of a code name the run that issued it
 
@@ -248,6 +252,13 @@ class App:
         self._code_lock = threading.Lock()
         self.read_only = bool(cfg.get("read_only")) if read_only is None else bool(read_only)
         self.editor = W.Editor(self.store, cfg, cfg["data_dir"], config_path or default_config_path())
+        self.warm = None  # set by start_warmup()
+
+    def start_warmup(self):
+        """Read the transcripts once in the background. Until it ends, the data routes report its progress."""
+        if self.warm is None:
+            self.warm = Warmup(self.store)
+        return self.warm.start()
 
     def session_ok(self, supplied):
         """Constant-time check of a session token against every token handed out (all are compared)."""
@@ -296,6 +307,8 @@ class App:
         parts = [p for p in route.split("/") if p]
         if parts == ["edit", "capabilities"]:
             return 200, {"enabled": not self.read_only, "templates": list(W.TEMPLATES)}
+        if self.warm is not None and not self.warm.finished and parts and parts[0] in INDEXED_ROUTES:
+            return 200, self.warm.state()
         if parts == ["status"]:
             cap = self.cfg["concurrency_cap"]
             with self._lock:
