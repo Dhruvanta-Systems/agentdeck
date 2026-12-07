@@ -125,6 +125,24 @@ def text_of(content):
     return "\n".join(out)
 
 
+_WRAPPER_NAMES = ("command-name", "command-message", "command-args", "local-command-stdout", "local-command-stderr",
+                  "local-command-caveat", "bash-input", "bash-stdout", "bash-stderr")
+_COMMAND_MESSAGE = re.compile(r"<command-message>.*?</command-message>", re.S)
+_WRAPPER_TAG = re.compile(r"</?(?:%s)>" % "|".join(_WRAPPER_NAMES))
+_CUT_TAG = re.compile(r"</?(?:command|local-command|bash)[a-z-]*$")  # a tag cut in half by the length limit
+
+
+def _unwrap(s):
+    """Claude Code wraps slash commands and local command output in markup tags. Show what the person typed or
+    saw as plain text: `<command-name>/loop</command-name>` becomes `/loop` with its args after it. Text only."""
+    if "<" not in s:
+        return s
+    if "<command-name>" in s:
+        s = _COMMAND_MESSAGE.sub("", s)  # the message is the command name again, without the slash
+    s = _CUT_TAG.sub("", _WRAPPER_TAG.sub(" ", s))
+    return " ".join(s.split())
+
+
 def _short(s, n=200):
     # Collapse whitespace FIRST (a long run of blanks must not eat the budget), keep only the
     # head that can survive truncation plus slack so a secret straddling the cut is seen whole,
@@ -132,6 +150,7 @@ def _short(s, n=200):
     s = " ".join(str(s).split())
     long = len(s) > n + _REDACT_SLACK
     s = redact(s[: n + _REDACT_SLACK])
+    s = redact(_unwrap(s))  # wrapper markup out as text, then redacted again: a tag can have split a secret
     return s if len(s) <= n and not long else s[: n - 1] + "…"
 
 

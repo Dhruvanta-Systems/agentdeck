@@ -336,7 +336,7 @@
     main.appendChild(el("h2", "sec", "RECENT RUNS"));
     if (!d.recentRuns.length) { main.appendChild(el("div", "empty", "No runs in this window. Try a longer window or turn on Headless.")); return; }
     var t = el("table"), hr = el("tr");
-    [["Status"], ["Agent"], ["Description"], ["Duration", "r"], ["Tools", "r"], ["Failed", "r"], ["Last write"]].forEach(function (c) { hr.appendChild(el("th", c[1], c[0])); });
+    [["Status"], ["Agent"], ["Description"], ["Duration", "r"], ["Tools", "r"], ["Failed", "r"], ["Tokens", "r"], ["Est. cost", "r"], ["Last write"]].forEach(function (c) { hr.appendChild(el("th", c[1], c[0])); });
     var th = el("thead"); th.appendChild(hr); t.appendChild(th);
     var tb = el("tbody");
     d.recentRuns.forEach(function (r) {

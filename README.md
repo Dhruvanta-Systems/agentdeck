@@ -281,6 +281,9 @@ not run agentdeck on a machine shared with people you do not trust.
 A run is one main session or one subagent transcript.
 
 - **done**: its last turn ended, or its meta file says it finished.
+- **idle**: a main session whose last turn ended but which was written within `stale_minutes` (hook
+  summaries, queued prompts and `/loop` timers keep writing after a turn ends, so it is between turns,
+  not finished). It turns **done** once quiet that long. Subagents are done as soon as their turn ends.
 - **running**: not done and written within `stale_minutes` (a main session whose child is running counts as running).
 - **stale**: not done and quiet for `stale_minutes` or longer.
 

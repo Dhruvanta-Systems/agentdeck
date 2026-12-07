@@ -25,10 +25,14 @@ def is_headless(summary):
     return isinstance(ep, str) and ep.startswith("sdk")
 
 
-def run_state(s, now, cfg, finished=False, child_running=False):
+def run_state(s, now, cfg, finished=False, child_running=False, main=False):
     if child_running:
         return "running"
     if finished or s["last_event"] == "assistant_end":
+        # A main session keeps being written after its last turn ends (hook summaries, queued prompts, a /loop
+        # timer firing), so a recent write means it is between turns, not finished.
+        if main and now - s["mtime"] < cfg["stale_minutes"] * 60:
+            return "idle"
         return "done"
     if now - s["mtime"] >= cfg["stale_minutes"] * 60:
         return "stale"
@@ -103,7 +107,7 @@ def collect(store, now, since, session=None, headless=False):
         if mtime >= since or subs:
             title = s["title"] or s["first_prompt"] or sid
             main = _run(sid, sid, "session", "session", T._short(title, 160), s,
-                        run_state(s, now, cfg, child_running=child_running), hl)
+                        run_state(s, now, cfg, child_running=child_running, main=True), hl)
             main["active"] = (now - mtime) <= cfg["session_active_minutes"] * 60
             main["cwd"] = s["cwd"]
             main["project"] = proj
@@ -116,7 +120,7 @@ def collect(store, now, since, session=None, headless=False):
 
 def _attention(r, now, cfg):
     s, out = r["_s"], []
-    if r["state"] == "done":
+    if r["state"] in ("done", "idle"):
         return out
 
     def item(kind, severity, text):
