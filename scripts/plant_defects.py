@@ -124,7 +124,8 @@ PLANTS = [
      "redact(s[: n + _REDACT_SLACK])", "redact(s)"),
     # ---- A2 ----
     ("transcript text kept unredacted", "agentdeck/transcripts.py",
-     "s = redact(s[: n + _REDACT_SLACK])", "s = s[: n + _REDACT_SLACK]"),
+     "    s = redact(s[: n + _REDACT_SLACK])\n    s = redact(_unwrap(s))",
+     "    s = s[: n + _REDACT_SLACK]\n    s = _unwrap(s)"),
     ("search snippets unredacted", "agentdeck/search.py",
      "red = redact(text[lo:hi])", "red = text[lo:hi]"),
     ("snippet cut before redaction (partial secret leaks)", "agentdeck/search.py",
