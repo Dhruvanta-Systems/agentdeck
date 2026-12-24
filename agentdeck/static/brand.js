@@ -41,6 +41,6 @@
       { site: "retail", name: "Dhruvanta Retail", text: "Our shop platform, from Dhruvanta Systems. Open your Retail shop in one click from your Parcho login, add products with pictures, count stock even offline." },
       { site: "company", name: "Dhruvanta Systems", text: "Software for sensitive data where predictability and clear boundaries matter more than feature count. Built in India." }
     ],
-    trademark: "The Dhruvanta Systems name and logos are trademarks of Dhruvanta Systems and are not licensed under MIT."
+    trademark: "The Dhruvanta Systems name and logos are trademarks of Dhruvanta Systems and are not licensed under the Apache License."
   };
 })();

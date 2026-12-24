@@ -36,4 +36,4 @@ Keep them small and say what changes at runtime. CI runs both commands above. Sc
 are regenerated with `scripts/shoot_demo.js` against a `--demo` server (see the comments at the top of
 that script); please do not commit screenshots of real sessions.
 
-By contributing you agree your work is licensed under the MIT licence of this repository.
+By contributing you agree your work is licensed under the Apache License 2.0 of this repository.

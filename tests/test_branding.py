@@ -130,7 +130,7 @@ class AboutAndFooterTests(unittest.TestCase):
         brand = read("brand.js")
         for text in ("Parcho", "Dhruvanta Retail", "Our shop platform, from Dhruvanta Systems.",
                      "Print from your phone. Collect at the counter.",
-                     "The Dhruvanta Systems name and logos are trademarks of Dhruvanta Systems and are not licensed under MIT."):
+                     "The Dhruvanta Systems name and logos are trademarks of Dhruvanta Systems and are not licensed under the Apache License."):
             self.assertIn(text, brand)
         self.assertNotIn("Warangal", brand)
         self.assertNotRegex(brand, r"(?i)coming|online ordering")
@@ -146,7 +146,7 @@ class AboutAndFooterTests(unittest.TestCase):
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         with open(os.path.join(root, "NOTICE"), encoding="utf-8") as fh:
             self.assertIn("Dhruvanta Systems name and logos are trademarks of Dhruvanta Systems and are not licensed "
-                          "under MIT.", fh.read())
+                          "under the Apache License.", fh.read())
 
 
 class StartupLineTests(unittest.TestCase):

@@ -15,7 +15,7 @@ It listens on `127.0.0.1` only.
 
 Not affiliated with, endorsed by or sponsored by Anthropic. "Claude" and "Claude Code" are
 trademarks of their owner and are used here only to say what the tool reads. Licensed under the
-MIT licence (see [Licence](#licence)).
+Apache License 2.0 (see [Licence](#licence)).
 
 ## Quick start
 
@@ -398,11 +398,13 @@ a company that builds practical software for the people big platforms overlook.
 - [Parcho](https://parcho.dhruvantasystems.com/?utm_source=agentdeck&utm_medium=readme&utm_campaign=made-by): print from your phone, collect at the counter.
 - [Dhruvanta Retail](https://retail.dhruvantasystems.com/?utm_source=agentdeck&utm_medium=readme&utm_campaign=made-by): our shop platform. Open your shop in one click from a Parcho login, add products with pictures, count stock offline.
 
-agentdeck itself is MIT-licensed and stays local: no accounts, no telemetry. The dashboard shows
+agentdeck itself is Apache-2.0-licensed and stays local: no accounts, no telemetry. The dashboard shows
 these links (top bar, footer, an About panel) as plain links that you click yourself; it never opens
 one, and loads nothing from outside your machine. The Dhruvanta Systems name and logos are trademarks of
-Dhruvanta Systems and are not licensed under MIT (see [NOTICE](NOTICE)).
+Dhruvanta Systems and are not licensed under the Apache License (see [NOTICE](NOTICE)).
 
 ## Licence
 
-MIT. See [`LICENSE`](LICENSE). Trademarks: see [`NOTICE`](NOTICE).
+Apache License 2.0. See [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE). If you redistribute agentdeck
+or a modified version, keep the NOTICE file (it credits Dhruvanta Systems). Releases before this
+change remain under the MIT licence they were published with.

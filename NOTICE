@@ -1,6 +1,15 @@
 agentdeck
-Copyright (c) 2026 Dhruvanta Systems Private Limited
+Copyright 2026 Dhruvanta Systems Private Limited
 
-agentdeck's code is released under the MIT licence (see LICENSE).
+This product includes software developed by Dhruvanta Systems Private Limited
+(https://github.com/Dhruvanta-Systems/agentdeck).
 
-Dhruvanta Systems name and logos are trademarks of Dhruvanta Systems and are not licensed under MIT.
+Under section 4(d) of the Apache License 2.0, any redistribution of this work or
+of a derivative work must keep this NOTICE file, or its attribution notices, as
+the License describes.
+
+The Dhruvanta Systems name and logos are trademarks of Dhruvanta Systems and are not licensed under the Apache License.
+(Apache License 2.0, section 6.)
+
+Releases before the change to Apache-2.0 remain available under the MIT licence
+they were published with.

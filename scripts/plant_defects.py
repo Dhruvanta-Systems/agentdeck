@@ -571,7 +571,7 @@ PLANTS += [
      'Our shop platform, from Dhruvanta Systems. Open your Retail shop',
      'Online ordering is coming soon. Open your Retail shop'),
     ('trademark line missing from NOTICE', 'NOTICE',
-     'Dhruvanta Systems name and logos are trademarks of Dhruvanta Systems and are not licensed under MIT.',
+     'Dhruvanta Systems name and logos are trademarks of Dhruvanta Systems and are not licensed under the Apache License.',
      'All rights reserved.'),
 ]
 
